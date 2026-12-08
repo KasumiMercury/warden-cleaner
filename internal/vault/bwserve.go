@@ -1,6 +1,7 @@
 package vault
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -10,6 +11,7 @@ import (
 	"net/url"
 	"os/exec"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -17,6 +19,7 @@ type BWServe struct {
 	BaseURL string
 	HTTP    *http.Client
 	cmd     *exec.Cmd
+	exited  chan struct{}
 }
 
 func StartBWServe(ctx context.Context) (*BWServe, error) {
@@ -27,11 +30,17 @@ func StartBWServe(ctx context.Context) (*BWServe, error) {
 	port := l.Addr().(*net.TCPAddr).Port
 	l.Close()
 
+	var out bytes.Buffer
 	cmd := exec.Command("bw", "serve", "--hostname", "127.0.0.1", "--port", strconv.Itoa(port))
+	cmd.Stdout, cmd.Stderr = &out, &out
 	if err := cmd.Start(); err != nil {
 		return nil, fmt.Errorf("start bw serve: %w", err)
 	}
-	c := &BWServe{BaseURL: fmt.Sprintf("http://127.0.0.1:%d", port), HTTP: http.DefaultClient, cmd: cmd}
+	c := &BWServe{BaseURL: fmt.Sprintf("http://127.0.0.1:%d", port), HTTP: http.DefaultClient, cmd: cmd, exited: make(chan struct{})}
+	go func() {
+		cmd.Wait()
+		close(c.exited)
+	}()
 
 	deadline := time.Now().Add(60 * time.Second)
 	for {
@@ -44,14 +53,18 @@ func StartBWServe(ctx context.Context) (*BWServe, error) {
 			c.Close()
 			return nil, err
 		}
-		time.Sleep(300 * time.Millisecond)
+		select {
+		case <-c.exited:
+			return nil, fmt.Errorf("bw serve exited: %s", strings.TrimSpace(out.String()))
+		case <-time.After(300 * time.Millisecond):
+		}
 	}
 }
 
 func (c *BWServe) Close() {
 	if c.cmd != nil && c.cmd.Process != nil {
 		c.cmd.Process.Kill()
-		c.cmd.Wait()
+		<-c.exited
 	}
 }
 
