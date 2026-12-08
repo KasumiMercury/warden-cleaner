@@ -22,7 +22,8 @@ func login(id, uri, user, pw string, created time.Time) vault.Item {
 func TestNormalizeHost(t *testing.T) {
 	cases := map[string]string{
 		"https://www.Example.com/login/": "example.com",
-		"http://example.com:8080":        "example.com",
+		"http://example.com:8080":        "example.com:8080",
+		"https://example.com:443/":       "example.com",
 		"example.com":                    "example.com",
 		"androidapp://com.example":       "androidapp://com.example",
 		"":                               "",
@@ -79,6 +80,21 @@ func TestFind(t *testing.T) {
 		g := Find([]vault.Item{a, b}, th).Groups[0]
 		if g.Suggested != -1 || g.Auto {
 			t.Fatalf("suggested=%d auto=%v", g.Suggested, g.Auto)
+		}
+	})
+
+	t.Run("multiple passkeys or multiple edited items need manual choice", func(t *testing.T) {
+		a := login("a", "example.com", "u", "p", t0)
+		b := login("b", "example.com", "u", "p", t0)
+		a.Login.Fido2Credentials = []json.RawMessage{json.RawMessage(`{}`)}
+		b.Login.Fido2Credentials = []json.RawMessage{json.RawMessage(`{}`)}
+		c := login("c", "example.org", "u", "p", t0)
+		d := login("d", "example.org", "u", "p", t0)
+		c.RevisionDate, d.RevisionDate = day2, day2
+		for _, g := range Find([]vault.Item{a, b, c, d}, th).Groups {
+			if g.Suggested != -1 || g.Auto {
+				t.Fatalf("%s: suggested=%d auto=%v", g.Host, g.Suggested, g.Auto)
+			}
 		}
 	})
 

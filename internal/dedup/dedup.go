@@ -58,7 +58,11 @@ func NormalizeHost(raw string) string {
 	if err != nil || u.Hostname() == "" {
 		return strings.TrimSpace(strings.ToLower(raw))
 	}
-	return strings.TrimPrefix(u.Hostname(), "www.")
+	h := strings.TrimPrefix(u.Hostname(), "www.")
+	if p := u.Port(); p != "" && !(p == "443" && u.Scheme == "https") && !(p == "80" && u.Scheme == "http") {
+		h += ":" + p
+	}
+	return h
 }
 
 func classify(it vault.Item, threshold time.Duration) Signal {
