@@ -26,10 +26,22 @@ func item(id, pw string) vault.Item {
 		Login: &vault.Login{URIs: []vault.URI{{URI: &u}}, Username: &user, Password: &pw}}
 }
 
-func press(m tea.Model, keys ...string) tea.Model {
-	for _, k := range keys {
+var keys = map[string]tea.KeyPressMsg{
+	"enter": {Code: tea.KeyEnter},
+	"esc":   {Code: tea.KeyEscape},
+	"space": {Code: tea.KeySpace, Text: " "},
+	"down":  {Code: tea.KeyDown},
+	"up":    {Code: tea.KeyUp},
+	"x":     {Code: 'x', Text: "x"},
+	"y":     {Code: 'y', Text: "y"},
+	"n":     {Code: 'n', Text: "n"},
+	"s":     {Code: 's', Text: "s"},
+}
+
+func press(m tea.Model, names ...string) tea.Model {
+	for _, name := range names {
 		var cmd tea.Cmd
-		m, cmd = m.(Model).key(k)
+		m, cmd = m.Update(keys[name])
 		for cmd != nil {
 			msg := cmd()
 			if _, ok := msg.(trashedMsg); !ok {
@@ -47,6 +59,10 @@ func TestReviewGroupIsSkippedUntilChosen(t *testing.T) {
 	m := press(New(src, res), "x", "y")
 	if len(src.trashed) != 0 {
 		t.Fatalf("trashed without a choice: %v", src.trashed)
+	}
+	m = press(m, "n", "enter", "down", "space", "up", "s", "esc", "x", "y")
+	if len(src.trashed) != 0 {
+		t.Fatalf("trashed after skip: %v", src.trashed)
 	}
 	m = press(m, "n", "enter", "down", "enter", "esc", "x", "y")
 	if len(src.trashed) != 1 || src.trashed[0] != "a" || m.(Model).screen != screenDone {

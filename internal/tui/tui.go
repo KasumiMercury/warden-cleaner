@@ -37,6 +37,7 @@ type Model struct {
 	screen   screen
 	cursor   int
 	detail   int
+	scroll   int
 	height   int
 	plan     []target
 	done     int
@@ -104,7 +105,7 @@ func (m Model) key(k string) (tea.Model, tea.Cmd) {
 			}
 		case "x":
 			m.plan = m.buildPlan()
-			m.screen = screenConfirm
+			m.screen, m.scroll = screenConfirm, 0
 		}
 	case screenDetail:
 		g := m.res.Groups[m.cursor]
@@ -130,6 +131,10 @@ func (m Model) key(k string) (tea.Model, tea.Cmd) {
 			return m, m.trashNext()
 		case "n", "esc", "q":
 			m.screen = screenList
+		case "up", "k":
+			m.scroll = max(m.scroll-1, 0)
+		case "down", "j":
+			m.scroll = min(m.scroll+1, max(len(m.plan)-1, 0))
 		}
 	case screenDone:
 		if k == "q" || k == "enter" {
@@ -274,14 +279,17 @@ func (m Model) viewConfirm() string {
 		return b.String()
 	}
 	fmt.Fprintf(&b, "These %d items will be moved to trash (not permanently deleted):\n\n", len(m.plan))
-	_, end := window(0, len(m.plan), m.height-5)
-	for _, t := range m.plan[:end] {
+	start, end := window(m.scroll, len(m.plan), m.height-6)
+	if start > 0 {
+		b.WriteString(dim.Render(fmt.Sprintf("  ... %d above", start)) + "\n")
+	}
+	for _, t := range m.plan[start:end] {
 		fmt.Fprintf(&b, "  %-30s %-25s %s\n", trunc(m.res.Groups[t.group].Host, 30), trunc(t.item.Name, 25), dim.Render(t.item.ID))
 	}
 	if end < len(m.plan) {
-		b.WriteString(dim.Render(fmt.Sprintf("  ... and %d more", len(m.plan)-end)) + "\n")
+		b.WriteString(dim.Render(fmt.Sprintf("  ... %d below", len(m.plan)-end)) + "\n")
 	}
-	b.WriteString(warn.Render("\ny: run  n: back"))
+	b.WriteString(warn.Render("\n↑/↓: scroll  y: run  n: back"))
 	return b.String()
 }
 
