@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"os/signal"
+	"syscall"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
@@ -41,6 +43,13 @@ func run() error {
 			return err
 		}
 		defer s.Close()
+		sig := make(chan os.Signal, 1)
+		signal.Notify(sig, syscall.SIGTERM, syscall.SIGHUP)
+		go func() {
+			<-sig
+			s.Close()
+			os.Exit(1)
+		}()
 		src = s
 	}
 
