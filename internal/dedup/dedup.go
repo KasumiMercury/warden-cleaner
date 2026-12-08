@@ -59,7 +59,7 @@ func NormalizeHost(raw string) string {
 		return strings.TrimSpace(strings.ToLower(raw))
 	}
 	h := strings.TrimPrefix(u.Hostname(), "www.")
-	if p := u.Port(); p != "" && !(p == "443" && u.Scheme == "https") && !(p == "80" && u.Scheme == "http") {
+	if p := u.Port(); p != "" && p != map[string]string{"https": "443", "http": "80"}[u.Scheme] {
 		h += ":" + p
 	}
 	return h
@@ -116,8 +116,7 @@ func Find(items []vault.Item, threshold time.Duration) Result {
 	for i := range parent {
 		parent[i] = i
 	}
-	var root func(int) int
-	root = func(i int) int {
+	root := func(i int) int {
 		for parent[i] != i {
 			parent[i] = parent[parent[i]]
 			i = parent[i]

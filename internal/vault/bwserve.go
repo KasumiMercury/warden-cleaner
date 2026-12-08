@@ -28,7 +28,7 @@ func StartBWServe(ctx context.Context) (*BWServe, error) {
 		return nil, err
 	}
 	port := l.Addr().(*net.TCPAddr).Port
-	l.Close()
+	_ = l.Close()
 
 	var out bytes.Buffer
 	cmd := exec.Command("bw", "serve", "--hostname", "127.0.0.1", "--port", strconv.Itoa(port))
@@ -38,7 +38,7 @@ func StartBWServe(ctx context.Context) (*BWServe, error) {
 	}
 	c := &BWServe{BaseURL: fmt.Sprintf("http://127.0.0.1:%d", port), HTTP: http.DefaultClient, cmd: cmd, exited: make(chan struct{})}
 	go func() {
-		cmd.Wait()
+		_ = cmd.Wait()
 		close(c.exited)
 	}()
 
@@ -63,7 +63,7 @@ func StartBWServe(ctx context.Context) (*BWServe, error) {
 
 func (c *BWServe) Close() {
 	if c.cmd != nil && c.cmd.Process != nil {
-		c.cmd.Process.Kill()
+		_ = c.cmd.Process.Kill()
 		<-c.exited
 	}
 }
@@ -87,7 +87,7 @@ func (c *BWServe) do(ctx context.Context, method, path string, out any) error {
 	if err != nil {
 		return err
 	}
-	defer res.Body.Close()
+	defer func() { _ = res.Body.Close() }()
 	var r response
 	if err := json.NewDecoder(res.Body).Decode(&r); err != nil {
 		return &serveError{fmt.Sprintf("%s %s: HTTP %d: %v", method, path, res.StatusCode, err)}

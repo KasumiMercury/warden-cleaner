@@ -2,6 +2,7 @@ package vault
 
 import (
 	"context"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -10,20 +11,22 @@ import (
 func TestBWServe(t *testing.T) {
 	var deleted string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body string
 		switch r.Method + " " + r.URL.Path {
 		case "GET /status":
-			w.Write([]byte(`{"success":true,"data":{"object":"template","template":{"status":"unlocked"}}}`))
+			body = `{"success":true,"data":{"object":"template","template":{"status":"unlocked"}}}`
 		case "POST /sync":
-			w.Write([]byte(`{"success":true,"data":{"object":"message","title":"Syncing complete."}}`))
+			body = `{"success":true,"data":{"object":"message","title":"Syncing complete."}}`
 		case "GET /list/object/items":
-			w.Write([]byte(`{"success":true,"data":{"object":"list","data":[{"object":"item","id":"i1","organizationId":null,"folderId":null,"type":1,"name":"example.com","notes":null,"favorite":false,"login":{"uris":[{"match":null,"uri":"https://example.com/"}],"username":"u","password":"p","totp":null,"passwordRevisionDate":null,"fido2Credentials":[{"credentialId":"x","creationDate":"2026-12-01T00:00:00.000Z"}]},"collectionIds":[],"passwordHistory":null,"revisionDate":"2026-12-01T00:00:00.123Z","creationDate":"2026-12-01T00:00:00.120Z","deletedDate":null}]}}`))
+			body = `{"success":true,"data":{"object":"list","data":[{"object":"item","id":"i1","organizationId":null,"folderId":null,"type":1,"name":"example.com","notes":null,"favorite":false,"login":{"uris":[{"match":null,"uri":"https://example.com/"}],"username":"u","password":"p","totp":null,"passwordRevisionDate":null,"fido2Credentials":[{"credentialId":"x","creationDate":"2026-12-01T00:00:00.000Z"}]},"collectionIds":[],"passwordHistory":null,"revisionDate":"2026-12-01T00:00:00.123Z","creationDate":"2026-12-01T00:00:00.120Z","deletedDate":null}]}}`
 		case "DELETE /object/item/i1":
 			deleted = "i1"
-			w.Write([]byte(`{"success":true}`))
+			body = `{"success":true}`
 		default:
 			w.WriteHeader(404)
-			w.Write([]byte(`{"success":false,"message":"Not found."}`))
+			body = `{"success":false,"message":"Not found."}`
 		}
+		_, _ = io.WriteString(w, body)
 	}))
 	defer srv.Close()
 
